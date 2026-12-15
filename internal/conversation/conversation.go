@@ -376,6 +376,7 @@ type queries struct {
 	SetConversationTags                 *sqlx.Stmt `query:"set-conversation-tags"`
 	RemoveConversationTags              *sqlx.Stmt `query:"remove-conversation-tags"`
 	GetConversationTags                 *sqlx.Stmt `query:"get-conversation-tags"`
+	GetFloodSignals                     *sqlx.Stmt `query:"get-flood-signals"`
 	GetOpenConversationUUIDsByAssignee  *sqlx.Stmt `query:"get-open-conversation-uuids-by-assignee"`
 	UnassignOpenConversation            *sqlx.Stmt `query:"unassign-open-conversation"`
 	ReOpenConversation                  *sqlx.Stmt `query:"re-open-conversation"`

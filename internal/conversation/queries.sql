@@ -1418,3 +1418,34 @@ WHERE id = $1;
 
 -- name: assign-proactive-team
 UPDATE conversations SET assigned_team_id = NULLIF($2, 0) WHERE id = $1;
+
+-- name: get-flood-signals
+-- For new conversation $1: the earliest conversation the same contact opened within $2 before it with the same
+-- subject and the same non-empty first incoming message (tags, whitespace and case ignored), and how many
+-- conversations the contact opened within $3 before it.
+WITH cur AS (
+    SELECT id, contact_id, created_at, lower(regexp_replace(trim(coalesce(subject, '')), '\s+', ' ', 'g')) AS subject
+    FROM conversations WHERE id = $1
+),
+earlier AS (
+    SELECT c.id, c.reference_number, c.created_at,
+           lower(regexp_replace(trim(coalesce(c.subject, '')), '\s+', ' ', 'g')) AS subject
+    FROM conversations c, cur
+    WHERE c.contact_id = cur.contact_id AND c.id <> cur.id
+      AND c.created_at <= cur.created_at AND c.created_at > cur.created_at - $2::interval
+),
+bodies AS (
+    SELECT DISTINCT ON (m.conversation_id) m.conversation_id,
+           regexp_replace(lower(regexp_replace(coalesce(m.content, ''), '<[^>]+>', '', 'g')), '\s+', '', 'g') AS body
+    FROM conversation_messages m
+    WHERE m.type = 'incoming' AND m.conversation_id IN (SELECT id FROM earlier UNION ALL SELECT id FROM cur)
+    ORDER BY m.conversation_id, m.created_at, m.id
+)
+SELECT
+    (SELECT e.reference_number
+     FROM earlier e
+     JOIN bodies eb ON eb.conversation_id = e.id
+     JOIN cur ON e.subject = cur.subject
+     JOIN bodies cb ON cb.conversation_id = cur.id AND cb.body = eb.body AND cb.body <> ''
+     ORDER BY e.created_at LIMIT 1) AS duplicate_of,
+    (SELECT count(*) FROM earlier e, cur WHERE e.created_at > cur.created_at - $3::interval) AS recent_count;
