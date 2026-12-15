@@ -29,6 +29,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/inbox/channel/livechat/proactive"
 	"github.com/abhinavxd/libredesk/internal/macro"
 	notifier "github.com/abhinavxd/libredesk/internal/notification"
+	"github.com/abhinavxd/libredesk/internal/pcfai"
 	"github.com/abhinavxd/libredesk/internal/report"
 	"github.com/abhinavxd/libredesk/internal/search"
 	"github.com/abhinavxd/libredesk/internal/sla"
@@ -127,6 +128,7 @@ type App struct {
 	view               *view.Manager
 	ai                 *ai.Manager
 	aiAgent            *aiagent.Manager
+	pcfAI              *pcfai.Manager
 	helpcenter         *helpcenter.Manager
 	search             *search.Manager
 	activityLog        *activitylog.Manager
@@ -217,6 +219,11 @@ func main() {
 	}
 
 	checkPendingUpgrade(db)
+
+	// PCF tables and columns live outside upstream's migrations; create them before any query is prepared.
+	if err := pcfai.EnsureSchema(db); err != nil {
+		log.Fatalf("error applying PCF schema: %v", err)
+	}
 
 	// Load app settings from DB into the Koanf instance.
 	settings := initSettings(db)
@@ -359,6 +366,7 @@ func main() {
 		webhook:          webhook,
 		contextLink:      initContextLink(db, i18n),
 		proactive:        initProactive(db, i18n),
+		pcfAI:            pcfai.New(db, initLogger("pcf_ai")),
 		rateLimit:        rateLimiter,
 		redis:            rdb,
 		db:               db,

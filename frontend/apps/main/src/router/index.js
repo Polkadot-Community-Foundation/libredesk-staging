@@ -251,6 +251,12 @@ const routes = [
             meta: { titleKey: 'admin.ai.suggestions' }
           },
           {
+            path: 'ai/draft-feedback',
+            name: 'ai-draft-feedback',
+            component: () => import('@main/views/admin/ai/AIDraftStats.vue'),
+            meta: { titleKey: 'admin.ai.draftStats.title' }
+          },
+          {
             path: 'ai/tools',
             name: 'ai-tools',
             component: () => import('@main/views/admin/ai/AITools.vue'),

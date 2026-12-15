@@ -392,10 +392,14 @@ func handleAIGenerateReply(r *fastglue.Request) error {
 	if resp.Status == aimodels.AgentRunCompleted && strings.TrimSpace(resp.Content) == "" {
 		return sendErrorEnvelope(r, envelope.NewError(envelope.GeneralError, app.i18n.T("ai.emptyResponse"), nil))
 	}
+	var draftID int
 	if resp.Status == aimodels.AgentRunCompleted {
+		if conv != nil {
+			draftID = recordAIDraft(app, conv.ID, auser.ID, resp.Content)
+		}
 		resp.Content = stringutil.Markdown2HTML(resp.Content)
 	}
-	return r.SendEnvelope(resp)
+	return r.SendEnvelope(aiDraftResponse{AgentRunResult: resp, DraftID: draftID})
 }
 
 // handleAISummarizeConversation summarizes a conversation and posts the summary as the requesting agent's private note.

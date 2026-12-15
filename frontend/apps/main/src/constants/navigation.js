@@ -80,6 +80,12 @@ export const adminNavItems = [
         icon: 'Lightbulb'
       },
       {
+        titleKey: 'admin.ai.draftStats.title',
+        href: '/admin/ai/draft-feedback',
+        permission: 'ai:manage',
+        icon: 'ThumbsUp'
+      },
+      {
         titleKey: 'admin.ai.tools',
         href: '/admin/ai/tools',
         createRouteName: 'new-ai-tool',

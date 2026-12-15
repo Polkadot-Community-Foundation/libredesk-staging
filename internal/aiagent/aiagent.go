@@ -55,6 +55,7 @@ type queries struct {
 	InsertFAQSuggestion           *sqlx.Stmt `query:"insert-faq-suggestion"`
 	CountFAQByConversation        *sqlx.Stmt `query:"count-faq-suggestions-by-conversation"`
 	PendingFAQQuestionExists      *sqlx.Stmt `query:"pending-faq-question-exists"`
+	PendingFAQTargetExists        *sqlx.Stmt `query:"pending-faq-target-exists"`
 	GetFAQSuggestions             *sqlx.Stmt `query:"get-faq-suggestions"`
 	GetFAQSuggestion              *sqlx.Stmt `query:"get-faq-suggestion"`
 	RejectFAQSuggestionIfPending  *sqlx.Stmt `query:"reject-faq-suggestion-if-pending"`
