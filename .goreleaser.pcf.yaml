@@ -1,0 +1,42 @@
+# PCF release build: the linux/amd64 tarball the PCF Tools box installs (libredesk-pcf-deploy remote_deploy.sh).
+# Kept separate from upstream's .goreleaser.yaml so upstream syncs don't conflict. Built by pcf-release.yml.
+env:
+  - GO111MODULE=on
+  - CGO_ENABLED=0
+
+before:
+  hooks:
+    - go mod tidy
+    - make frontend-build
+
+builds:
+  - id: "universal"
+    main: ./cmd
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+    goarch:
+      - amd64
+    binary: libredesk
+    ldflags:
+      - -s -w -X "main.buildString={{ .Tag }} ({{ .ShortCommit }} {{ .Date }}, {{ .Os }}/{{ .Arch }})" -X "main.versionString={{ .Tag }}"
+    hooks:
+      post: make stuff BIN={{ .Path }}
+
+archives:
+  - format: tar.gz
+    name_template: 'libredesk_{{ .Version }}_{{ .Os }}_{{ .Arch }}'
+    files:
+      - config.sample.toml
+      - README.md
+      - LICENSE
+
+checksum:
+  name_template: "libredesk_{{ .Version }}_checksums.txt"
+
+release:
+  github:
+    owner: Polkadot-Community-Foundation
+    name: libredesk-staging
+  prerelease: auto
