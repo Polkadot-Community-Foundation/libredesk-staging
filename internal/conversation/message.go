@@ -1633,6 +1633,10 @@ func (m *Manager) ProcessIncomingMessageHooks(message models.Message, isNewConve
 		if err == nil {
 			conversation.IncomingTo = recipients.To
 			m.webhookStore.TriggerEvent(wmodels.EventConversationCreated, conversation)
+			if reason, ref := m.floodCheck(conversation); reason != "" {
+				m.suppressForFlood(conversation, reason, ref)
+				return nil
+			}
 			m.automation.EvaluateNewConversationRules(conversation)
 		}
 		return nil
