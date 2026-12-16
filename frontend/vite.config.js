@@ -123,6 +123,8 @@ export default defineConfig(({ mode, command }) => {
     // `root` is the app dir, which would hide the tests living in the other app and in shared-ui.
     test: {
       dir: path.resolve(__dirname),
+      // Date tests assume UTC; local DST changes otherwise shift day and month counts.
+      env: { TZ: 'UTC' },
     },
     resolve: {
       alias: {
