@@ -1296,6 +1296,17 @@ UPDATE conversation_messages
 SET meta = COALESCE(meta, '{}'::jsonb) || '{"continuity_emailed": true}'::jsonb
 WHERE id = ANY($1::int[]);
 
+-- name: continuity-email-referenced
+-- The Message-ID of a continuity email only reaches the contact's mailbox, so a reply that cites one proves ownership.
+SELECT EXISTS (
+    SELECT 1 FROM conversation_messages
+    WHERE conversation_id = $1
+      AND type = 'outgoing'
+      AND meta @> '{"continuity_email": true}'::jsonb
+      AND source_id = ANY($2::text[])
+      AND created_at > NOW() - MAKE_INTERVAL(secs => $3)
+);
+
 -- name: update-continuity-email-tracking
 UPDATE conversations
 SET last_continuity_email_sent_at = NOW(),

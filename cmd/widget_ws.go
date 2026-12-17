@@ -256,6 +256,10 @@ func handleInboxJoin(app *App, sc *safeConn, data json.RawMessage, token, client
 	if err != nil || !user.Enabled {
 		return nil, nil, "", 0, fmt.Errorf("user not found or disabled")
 	}
+	if isStaleVisitorSession(session, user) {
+		deleteSessionToken(app, token)
+		return nil, nil, "", 0, fmt.Errorf("visitor session ended: user is now a contact")
+	}
 
 	lcInbox, err := app.inbox.Get(inbox.ID)
 	if err != nil {

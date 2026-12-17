@@ -492,6 +492,20 @@ func (lc *LiveChat) Close() error {
 	return nil
 }
 
+// DisconnectUser closes every widget connection of a user.
+func (lc *LiveChat) DisconnectUser(userID int) {
+	lc.clientsMutex.Lock()
+	defer lc.clientsMutex.Unlock()
+	key := strconv.Itoa(userID)
+	for _, c := range lc.clients[key] {
+		c.CloseChannel()
+		if c.disconnect != nil {
+			c.disconnect()
+		}
+	}
+	delete(lc.clients, key)
+}
+
 // FromAddress returns the from address for this inbox.
 func (lc *LiveChat) FromAddress() string {
 	return lc.from

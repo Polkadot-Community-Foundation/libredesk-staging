@@ -115,6 +115,10 @@ func widgetAuth(next func(*fastglue.Request) error) func(*fastglue.Request) erro
 		if err != nil || !u.Enabled {
 			return r.SendErrorEnvelope(fasthttp.StatusUnauthorized, app.i18n.T("globals.terms.unAuthorized"), nil, envelope.UnauthorizedError)
 		}
+		if isStaleVisitorSession(session, u) {
+			deleteSessionToken(app, token)
+			return r.SendErrorEnvelope(fasthttp.StatusUnauthorized, app.i18n.T("globals.terms.unAuthorized"), nil, envelope.UnauthorizedError)
+		}
 
 		r.RequestCtx.SetUserValue(ctxWidgetContactID, session.UserID)
 		r.RequestCtx.SetUserValue(ctxWidgetIsVisitor, session.IsVisitor)
