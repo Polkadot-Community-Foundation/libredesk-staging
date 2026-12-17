@@ -127,7 +127,7 @@ SELECT EXISTS(SELECT 1 FROM ai_faq_suggestions WHERE status = 'pending' AND pcf_
 -- name: get-faq-suggestions
 SELECT s.id, s.created_at, s.updated_at, s.conversation_id, s.question, s.answer, s.status, s.reviewed_by_id, s.reviewed_at,
        c.uuid AS conversation_uuid, c.reference_number,
-       s.pcf_target_snippet_id, s.pcf_previous_answer, k.title AS pcf_target_title
+       s.pcf_target_snippet_id, s.pcf_previous_answer, k.title AS pcf_target_title, k.content AS pcf_current_answer
 FROM ai_faq_suggestions s
 JOIN conversations c ON c.id = s.conversation_id
 LEFT JOIN ai_knowledge_base k ON k.id = s.pcf_target_snippet_id

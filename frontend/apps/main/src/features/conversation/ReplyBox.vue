@@ -394,7 +394,7 @@ const runAiGeneration = async (requestFn) => {
       return
     }
     htmlContent.value = result.content || ''
-    if (result.draft_id) aiDraft.value = { id: result.draft_id, uuid }
+    aiDraft.value = result.draft_id ? { id: result.draft_id, uuid } : null
   } catch (error) {
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
       variant: 'destructive',
@@ -429,6 +429,7 @@ const resolveGenerateToolApproval = async (approved) => {
     pendingToolApproval.value = null
     pendingToolConversationUUID.value = ''
     htmlContent.value = result.content || ''
+    aiDraft.value = result.draft_id ? { id: result.draft_id, uuid } : null
   } catch (error) {
     if ([403, 404, 409].includes(error?.response?.status)) {
       pendingToolApproval.value = null
@@ -450,6 +451,7 @@ const handleCopilotInsertReply = (html) => {
   if (messageType.value === 'private_note') messageType.value = 'reply'
   isMinimized.value = false
   htmlContent.value = html
+  aiDraft.value = null
 }
 
 const setMessageTypeFromPalette = (type) => {

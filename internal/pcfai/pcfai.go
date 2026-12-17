@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/abhinavxd/libredesk/internal/stringutil"
 	"github.com/jmoiron/sqlx"
 	"github.com/zerodha/logf"
 )
@@ -167,7 +168,9 @@ func (t *tally) add(r draftRow) {
 		t.stats.Bad++
 	}
 	if r.SentText.Valid && strings.TrimSpace(r.SentText.String) != "" {
-		kept := KeptPercent(r.Draft, r.SentText.String)
+		// The draft is markdown; render it the way the sent reply's text_content was made, so link URLs and
+		// markup don't count as removed words.
+		kept := KeptPercent(stringutil.HTML2Text(stringutil.Markdown2HTML(r.Draft)), r.SentText.String)
 		t.stats.Sent++
 		t.keptSum += kept
 		if kept >= usedThreshold {

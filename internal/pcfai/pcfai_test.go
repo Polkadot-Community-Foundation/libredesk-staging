@@ -3,6 +3,8 @@ package pcfai
 import (
 	"database/sql"
 	"testing"
+
+	"github.com/abhinavxd/libredesk/internal/stringutil"
 )
 
 func TestKeptPercent(t *testing.T) {
@@ -61,5 +63,14 @@ func TestBuildStats(t *testing.T) {
 func TestRateDraftRejectsUnknownRating(t *testing.T) {
 	if err := (&Manager{}).RateDraft(1, 1, "great"); err != ErrInvalidRating {
 		t.Fatalf("got %v, want ErrInvalidRating", err)
+	}
+}
+
+func TestBuildStatsIgnoresMarkdownLinks(t *testing.T) {
+	draft := "Hello, see **the guide** at [Back up your account](https://help.example.com/en/articles/back-up-your-account) for the steps."
+	sent := stringutil.HTML2Text(stringutil.Markdown2HTML(draft))
+	s := buildStats(30, []draftRow{row(1, "Ana", "", draft, sent)})
+	if s.AvgKeptPct != 100 || s.UsedPct != 100 {
+		t.Fatalf("draft sent unchanged scored kept %d used %d, want 100", s.AvgKeptPct, s.UsedPct)
 	}
 }

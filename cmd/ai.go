@@ -646,30 +646,31 @@ func conversationHeader(conv *cmodels.Conversation, loc *time.Location) string {
 	return b.String()
 }
 
-func decideAIToolRun(r *fastglue.Request, approved bool) (aimodels.AgentRunResult, error) {
+func decideAIToolRun(r *fastglue.Request, approved bool) (aiDraftResponse, error) {
 	app := r.Context.(*App)
 	auser := r.RequestCtx.UserValue("user").(amodels.User)
 	runID := r.RequestCtx.UserValue("id").(string)
 	scope, err := app.ai.PendingAgentRunScope(runID, auser.ID)
 	if err != nil {
-		return aimodels.AgentRunResult{}, err
+		return aiDraftResponse{}, err
 	}
 	if scope.ConversationUUID != "" {
 		conv, err := enforceAIConversationAccess(r, scope.ConversationUUID)
 		if err != nil {
-			return aimodels.AgentRunResult{}, err
+			return aiDraftResponse{}, err
 		}
 		if conv.ID != scope.ConversationID {
-			return aimodels.AgentRunResult{}, envelope.NewError(envelope.PermissionError, app.i18n.T("ai.toolApprovalUnavailable"), nil)
+			return aiDraftResponse{}, envelope.NewError(envelope.PermissionError, app.i18n.T("ai.toolApprovalUnavailable"), nil)
 		}
 	}
 	resp, resumedScope, err := app.ai.ResumeAgentRun(r.RequestCtx, runID, auser.ID, approved)
 	if err != nil {
-		return aimodels.AgentRunResult{}, err
+		return aiDraftResponse{}, err
 	}
 	if resp.Status == aimodels.AgentRunCompleted && strings.TrimSpace(resp.Content) == "" {
-		return aimodels.AgentRunResult{}, envelope.NewError(envelope.GeneralError, app.i18n.T("ai.emptyResponse"), nil)
+		return aiDraftResponse{}, envelope.NewError(envelope.GeneralError, app.i18n.T("ai.emptyResponse"), nil)
 	}
+	var draftID int
 	if resp.Status == aimodels.AgentRunCompleted {
 		if resumedScope.Surface == aimodels.ToolInvocationCopilot {
 			if err := app.ai.SaveCopilotMessage(resumedScope.ConversationID, auser.ID, aimodels.RoleUser, resumedScope.UserMessage); err != nil {
@@ -678,9 +679,12 @@ func decideAIToolRun(r *fastglue.Request, approved bool) (aimodels.AgentRunResul
 				app.lo.Error("error saving copilot reply", "error", err)
 			}
 		}
+		if resumedScope.Surface == aimodels.ToolInvocationReply && resumedScope.ConversationID != 0 {
+			draftID = recordAIDraft(app, resumedScope.ConversationID, auser.ID, resp.Content)
+		}
 		resp.Content = stringutil.Markdown2HTML(resp.Content)
 	}
-	return resp, nil
+	return aiDraftResponse{AgentRunResult: resp, DraftID: draftID}, nil
 }
 
 func agentToolContext(conv *cmodels.Conversation) ai.ToolContext {

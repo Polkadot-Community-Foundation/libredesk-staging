@@ -111,4 +111,6 @@ type FAQSuggestion struct {
 	TargetSnippetID null.Int    `db:"pcf_target_snippet_id" json:"target_snippet_id"`
 	PreviousAnswer  null.String `db:"pcf_previous_answer" json:"previous_answer"`
 	TargetTitle     null.String `db:"pcf_target_title" json:"target_snippet_title"`
+	// CurrentAnswer is the target snippet's live content; it may have changed since PreviousAnswer was captured.
+	CurrentAnswer null.String `db:"pcf_current_answer" json:"current_answer"`
 }

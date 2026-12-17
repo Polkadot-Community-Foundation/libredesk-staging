@@ -189,7 +189,7 @@ const openReview = (item) => {
   reviewTarget.value = item.target_snippet_id
     ? {
         title: item.target_snippet_title || `#${item.target_snippet_id}`,
-        previous: htmlToText(item.previous_answer || '')
+        previous: htmlToText(item.current_answer ?? item.previous_answer ?? '')
       }
     : null
   reviewOpen.value = true
