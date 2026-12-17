@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/abhinavxd/libredesk/internal/inbox/channel/livechat"
+	umodels "github.com/abhinavxd/libredesk/internal/user/models"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
 	"github.com/zerodha/logf"
@@ -151,6 +152,27 @@ func TestNormalizeChatSubject(t *testing.T) {
 			got := normalizeChatSubject(tt.in)
 			if !utf8.ValidString(got) || got != tt.want {
 				t.Fatalf("normalizeChatSubject(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestStaleVisitorSession(t *testing.T) {
+	tests := []struct {
+		name      string
+		isVisitor bool
+		userType  string
+		want      bool
+	}{
+		{"visitor session, still a visitor", true, umodels.UserTypeVisitor, false},
+		{"visitor session, upgraded to contact", true, umodels.UserTypeContact, true},
+		{"contact session", false, umodels.UserTypeContact, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := isStaleVisitorSession(&WidgetSession{IsVisitor: tc.isVisitor}, umodels.User{Type: tc.userType})
+			if got != tc.want {
+				t.Fatalf("got %v, want %v", got, tc.want)
 			}
 		})
 	}

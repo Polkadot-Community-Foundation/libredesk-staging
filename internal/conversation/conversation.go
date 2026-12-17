@@ -423,6 +423,7 @@ type queries struct {
 	GetUnreadMessages               *sqlx.Stmt `query:"get-unread-messages"`
 	MarkMessagesContinuityEmailed   *sqlx.Stmt `query:"mark-messages-continuity-emailed"`
 	UpdateContinuityEmailTracking   *sqlx.Stmt `query:"update-continuity-email-tracking"`
+	ContinuityEmailReferenced       *sqlx.Stmt `query:"continuity-email-referenced"`
 
 	// Mention queries.
 	InsertMention *sqlx.Stmt `query:"insert-mention"`

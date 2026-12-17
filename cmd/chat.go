@@ -1108,6 +1108,12 @@ func loadSession(app *App, token string, config livechat.Config) (*WidgetSession
 	}, nil
 }
 
+// isStaleVisitorSession reports whether a visitor session's user has since been upgraded to a contact.
+// Such a session was issued to whoever held the widget before the email was proven, so it must not carry over.
+func isStaleVisitorSession(session *WidgetSession, u umodels.User) bool {
+	return session.IsVisitor && u.Type != umodels.UserTypeVisitor
+}
+
 // deleteSessionToken removes a session from Redis.
 func deleteSessionToken(app *App, token string) {
 	if err := app.redis.Del(context.Background(), widgetSessionPrefix+token).Err(); err != nil {

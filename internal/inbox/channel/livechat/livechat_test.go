@@ -216,3 +216,21 @@ func TestUnmarshalFillsValuesAConfigWrittenOutsideTheFormLacks(t *testing.T) {
 		t.Fatalf("dark header text = %q", config.Branding.Dark.HomeScreen.HeaderTextColor)
 	}
 }
+
+func TestDisconnectUserClosesOnlyThatUser(t *testing.T) {
+	lc := &LiveChat{clients: map[string][]*Client{}}
+	dropped := 0
+	a1, _ := lc.AddClient("7", func() { dropped++ })
+	a2, _ := lc.AddClient("7", func() { dropped++ })
+	other, _ := lc.AddClient("8", func() { t.Fatal("other user disconnected") })
+
+	lc.DisconnectUser(7)
+
+	if dropped != 2 || !a1.IsClosed() || !a2.IsClosed() {
+		t.Fatalf("dropped %d, closed %v %v; want both of user 7's connections closed", dropped, a1.IsClosed(), a2.IsClosed())
+	}
+	if other.IsClosed() || len(lc.clients["8"]) != 1 || len(lc.clients["7"]) != 0 {
+		t.Fatalf("clients after disconnect: %v", lc.clients)
+	}
+	lc.RemoveClient(a1) // The socket loop still removes its client afterwards; that must be harmless.
+}

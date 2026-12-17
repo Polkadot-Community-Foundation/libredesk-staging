@@ -1089,8 +1089,8 @@ func (m *Manager) resolveSender(in *models.IncomingMessage) (senderID, conversat
 }
 
 // resolveByPlusAddress attempts to match a conversation via plus-addressed Reply-To
-// (e.g., inbox+conv-{uuid}@domain). If the conversation contact is a visitor, it upgrades
-// them to a contact (proving email ownership). Returns senderID > 0 if resolved.
+// (e.g., inbox+conv-{uuid}@domain). If the conversation contact is a visitor and the email replies to one of
+// its continuity emails, it upgrades them to a contact. Returns senderID > 0 if resolved.
 func (m *Manager) resolveByPlusAddress(in *models.IncomingMessage) (senderID, conversationID int, conversationUUID string, err error) {
 	conversation, err := m.GetConversation(0, in.ConversationUUIDFromReplyTo, "")
 	if err != nil {
@@ -1116,8 +1116,7 @@ func (m *Manager) resolveByPlusAddress(in *models.IncomingMessage) (senderID, co
 		return senderID, conversationID, conversationUUID, nil
 	}
 
-	// Visitor upgrade requires email match - proves email ownership.
-	// If a different email replied, thread the message but don't upgrade.
+	// Visitor upgrade requires an email match; if a different email replied, thread the message but don't upgrade.
 	if !strings.EqualFold(conversation.Contact.Email.String, in.Contact.Email.String) {
 		return 0, conversationID, conversationUUID, nil
 	}
@@ -1134,8 +1133,12 @@ func (m *Manager) resolveByPlusAddress(in *models.IncomingMessage) (senderID, co
 		return 0, 0, "", fmt.Errorf("fetching contact by email: %w", contactErr)
 	}
 
-	// Block upgrade if continuity email TTL expired.
-	if !m.isVisitorUpgradeSafe(conversation) {
+	// The From header proves nothing on its own; require a reply to a recent continuity email.
+	safe, err := m.isVisitorUpgradeSafe(conversation, in)
+	if err != nil {
+		return 0, 0, "", err
+	}
+	if !safe {
 		return 0, conversationID, conversationUUID, nil
 	}
 
@@ -1144,7 +1147,10 @@ func (m *Manager) resolveByPlusAddress(in *models.IncomingMessage) (senderID, co
 		return 0, 0, "", fmt.Errorf("upgrading visitor to contact: %w", err)
 	}
 
-	m.lo.Debug("upgraded visitor to contact", "conversation_uuid", conversation.UUID, "contact_id", conversation.Contact.ID)
+	m.lo.Info("upgraded visitor to contact", "conversation_uuid", conversation.UUID, "contact_id", conversation.Contact.ID)
+
+	// Widget sessions issued to the visitor are rejected from now on (see isStaleVisitorSession); drop open sockets too.
+	m.disconnectWidgetUser(conversation.InboxID, conversation.Contact.ID)
 
 	// Notify conversation subscribers that the contact type has changed.
 	m.BroadcastContactUpdate(conversation.ContactID, map[string]any{"type": umodels.UserTypeContact})
@@ -1152,20 +1158,41 @@ func (m *Manager) resolveByPlusAddress(in *models.IncomingMessage) (senderID, co
 	return senderID, conversationID, conversationUUID, nil
 }
 
-// isVisitorUpgradeSafe checks whether a visitor-to-contact upgrade should proceed.
-// Blocks upgrade if the continuity email TTL has expired.
-func (m *Manager) isVisitorUpgradeSafe(conversation models.Conversation) bool {
-	if conversation.LastContinuityEmailSentAt.Valid {
-		if time.Since(conversation.LastContinuityEmailSentAt.Time) > upgradeWindowTTL {
-			m.lo.Info("visitor upgrade blocked: continuity email TTL expired",
-				"conversation_uuid", conversation.UUID,
-				"last_sent", conversation.LastContinuityEmailSentAt.Time,
-				"age", time.Since(conversation.LastContinuityEmailSentAt.Time).String(),
-				"max_ttl", upgradeWindowTTL.String())
-			return false
+// isVisitorUpgradeSafe reports whether the incoming email proves the visitor owns their email address:
+// it must reply to (In-Reply-To or References) a continuity email sent for this conversation within upgradeWindowTTL.
+func (m *Manager) isVisitorUpgradeSafe(conversation models.Conversation, in *models.IncomingMessage) (bool, error) {
+	if !conversation.LastContinuityEmailSentAt.Valid {
+		m.lo.Info("visitor upgrade blocked: no continuity email was sent", "conversation_uuid", conversation.UUID)
+		return false, nil
+	}
+	if age := time.Since(conversation.LastContinuityEmailSentAt.Time); age > upgradeWindowTTL {
+		m.lo.Info("visitor upgrade blocked: continuity email TTL expired",
+			"conversation_uuid", conversation.UUID,
+			"last_sent", conversation.LastContinuityEmailSentAt.Time,
+			"age", age.String(),
+			"max_ttl", upgradeWindowTTL.String())
+		return false, nil
+	}
+
+	refs := make([]string, 0, len(in.References)+1)
+	for _, id := range append([]string{in.InReplyTo}, in.References...) {
+		if id = strings.TrimSpace(id); id != "" {
+			refs = append(refs, id)
 		}
 	}
-	return true
+	if len(refs) == 0 {
+		m.lo.Info("visitor upgrade blocked: email does not reply to a continuity email", "conversation_uuid", conversation.UUID)
+		return false, nil
+	}
+
+	var referenced bool
+	if err := m.q.ContinuityEmailReferenced.Get(&referenced, conversation.ID, pq.Array(refs), upgradeWindowTTL.Seconds()); err != nil {
+		return false, fmt.Errorf("checking continuity email reference: %w", err)
+	}
+	if !referenced {
+		m.lo.Info("visitor upgrade blocked: email does not reply to a recent continuity email", "conversation_uuid", conversation.UUID)
+	}
+	return referenced, nil
 }
 
 // ProcessIncomingLiveChatMessage handles incoming live chat messages.
@@ -1694,6 +1721,17 @@ func (m *Manager) ProcessIncomingMessageHooks(message models.Message, isNewConve
 }
 
 // broadcastMessageToWidgetClients sends a message to widget clients if the conversation belongs to a livechat inbox.
+// disconnectWidgetUser closes a user's open widget connections on a livechat inbox.
+func (m *Manager) disconnectWidgetUser(inboxID, userID int) {
+	inboxInstance, err := m.inboxStore.Get(inboxID)
+	if err != nil {
+		return
+	}
+	if liveChatInbox, ok := inboxInstance.(*livechat.LiveChat); ok {
+		liveChatInbox.DisconnectUser(userID)
+	}
+}
+
 func (m *Manager) broadcastMessageToWidgetClients(message *models.Message) {
 	conversation, err := m.GetConversation(0, message.ConversationUUID, "")
 	if err != nil {
