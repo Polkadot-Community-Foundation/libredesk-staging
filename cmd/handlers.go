@@ -290,6 +290,8 @@ func initHandlers(g *fastglue.Fastglue, hub *ws.Hub) {
 	g.POST("/api/v1/ai/summarize", perm(handleAISummarizeConversation, "messages:write_private"))
 	g.POST("/api/v1/ai/suggest-tags", auth(handleAISuggestTags))
 	g.POST("/api/v1/ai/copilot", auth(handleAICopilot))
+	g.POST("/api/v1/ai/drafts/{id}/rating", auth(handleRateAIDraft))
+	g.GET("/api/v1/ai/drafts/stats", perm(handleGetAIDraftStats, "ai:manage"))
 	g.POST("/api/v1/ai/tool-runs/{id}/approve", auth(handleApproveAIToolRun))
 	g.POST("/api/v1/ai/tool-runs/{id}/decline", auth(handleDeclineAIToolRun))
 	g.GET("/api/v1/ai/copilot/messages", auth(handleGetCopilotMessages))

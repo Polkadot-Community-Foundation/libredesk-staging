@@ -107,4 +107,10 @@ type FAQSuggestion struct {
 	ReviewedAt                  null.Time `db:"reviewed_at" json:"reviewed_at"`
 	ConversationUUID            string    `db:"conversation_uuid" json:"conversation_uuid"`
 	ConversationReferenceNumber string    `db:"reference_number" json:"conversation_reference_number"`
+	// PCF: set when approving would update this existing snippet instead of creating one.
+	TargetSnippetID null.Int    `db:"pcf_target_snippet_id" json:"target_snippet_id"`
+	PreviousAnswer  null.String `db:"pcf_previous_answer" json:"previous_answer"`
+	TargetTitle     null.String `db:"pcf_target_title" json:"target_snippet_title"`
+	// CurrentAnswer is the target snippet's live content; it may have changed since PreviousAnswer was captured.
+	CurrentAnswer null.String `db:"pcf_current_answer" json:"current_answer"`
 }

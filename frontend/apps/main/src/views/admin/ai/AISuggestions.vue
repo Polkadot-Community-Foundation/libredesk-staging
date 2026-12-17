@@ -19,6 +19,17 @@
               <DialogTitle>{{ t('admin.ai.suggestion.review') }}</DialogTitle>
             </DialogHeader>
             <div class="space-y-4">
+              <div v-if="reviewTarget" class="space-y-2 rounded-md border p-3 text-sm">
+                <p class="font-medium">
+                  {{ t('admin.ai.suggestion.updatesSnippet', { title: reviewTarget.title }) }}
+                </p>
+                <p class="text-xs text-muted-foreground">
+                  {{ t('admin.ai.suggestion.currentAnswer') }}
+                </p>
+                <p class="text-muted-foreground whitespace-pre-line line-clamp-6">
+                  {{ reviewTarget.previous }}
+                </p>
+              </div>
               <div class="space-y-2">
                 <Label>{{ t('globals.terms.question') }}</Label>
                 <Input v-model="reviewQuestion" />
@@ -99,6 +110,9 @@ import { EMITTER_EVENTS } from '@/constants/emitterEvents.js'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { useI18n } from 'vue-i18n'
 import api from '@/api'
+import { getTextFromHTML } from '@shared-ui/utils/string'
+
+const htmlToText = (s) => (s.includes('<') ? getTextFromHTML(s) : s)
 
 const searchTerm = ref('')
 const { t } = useI18n()
@@ -114,6 +128,7 @@ const reviewId = ref(null)
 const reviewQuestion = ref('')
 const reviewAnswer = ref('')
 const reviewUUID = ref('')
+const reviewTarget = ref(null)
 const isLoadingLearning = ref(false)
 
 onMounted(() => {
@@ -171,6 +186,12 @@ const openReview = (item) => {
   reviewQuestion.value = item.question
   reviewAnswer.value = item.answer
   reviewUUID.value = item.conversation_uuid || ''
+  reviewTarget.value = item.target_snippet_id
+    ? {
+        title: item.target_snippet_title || `#${item.target_snippet_id}`,
+        previous: htmlToText(item.current_answer ?? item.previous_answer ?? '')
+      }
+    : null
   reviewOpen.value = true
 }
 

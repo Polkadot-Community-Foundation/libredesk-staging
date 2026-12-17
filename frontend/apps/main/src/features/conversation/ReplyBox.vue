@@ -77,6 +77,11 @@
         @escapeKeyDown="isEditorFullscreen = false"
         :hide-close-button="true"
       >
+        <AIDraftRating
+          v-if="ratableDraftId"
+          :draftId="ratableDraftId"
+          @done="aiDraft = null"
+        />
         <ReplyBoxContent
           v-if="isEditorFullscreen"
           ref="fullscreenContentRef"
@@ -146,6 +151,7 @@
       :class="{ '!bg-private': messageType === 'private_note', 'ai-generating': isGenerating }"
       v-if="!isCollapsed && !isEditorFullscreen"
     >
+      <AIDraftRating v-if="ratableDraftId" :draftId="ratableDraftId" @done="aiDraft = null" />
       <ReplyBoxContent
         ref="replyBoxContentRef"
         :isFullscreen="false"
@@ -217,6 +223,7 @@ import { useEmitter } from '@main/composables/useEmitter'
 import { useFileUpload } from '@main/composables/useFileUpload'
 import { hasInlineImage, hasPendingInlineUpload } from '@main/composables/useInlineImageUpload'
 import ReplyBoxContent from '@/features/conversation/ReplyBoxContent.vue'
+import AIDraftRating from '@/features/conversation/AIDraftRating.vue'
 import { UserTypeAgent } from '@/constants/user'
 import { permissions as perms } from '@main/constants/permissions.js'
 
@@ -357,6 +364,11 @@ const showContactEmailWarning = ref(false)
 const showMissingTagsWarning = ref(false)
 const pendingToolApproval = ref(null)
 const pendingToolConversationUUID = ref('')
+// PCF: the last generated reply draft, for the agent's good / okay / bad rating.
+const aiDraft = ref(null)
+const ratableDraftId = computed(() =>
+  aiDraft.value && aiDraft.value.uuid === currentConversationUUID.value ? aiDraft.value.id : 0
+)
 const deferredStatus = ref(null)
 const mentions = ref([])
 
@@ -382,6 +394,7 @@ const runAiGeneration = async (requestFn) => {
       return
     }
     htmlContent.value = result.content || ''
+    aiDraft.value = result.draft_id ? { id: result.draft_id, uuid } : null
   } catch (error) {
     emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
       variant: 'destructive',
@@ -416,6 +429,7 @@ const resolveGenerateToolApproval = async (approved) => {
     pendingToolApproval.value = null
     pendingToolConversationUUID.value = ''
     htmlContent.value = result.content || ''
+    aiDraft.value = result.draft_id ? { id: result.draft_id, uuid } : null
   } catch (error) {
     if ([403, 404, 409].includes(error?.response?.status)) {
       pendingToolApproval.value = null
@@ -437,6 +451,7 @@ const handleCopilotInsertReply = (html) => {
   if (messageType.value === 'private_note') messageType.value = 'reply'
   isMinimized.value = false
   htmlContent.value = html
+  aiDraft.value = null
 }
 
 const setMessageTypeFromPalette = (type) => {

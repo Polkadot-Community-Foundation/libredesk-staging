@@ -540,6 +540,8 @@ const rejectAIFaqSuggestion = (id) => http.post(`/api/v1/ai/faq-suggestions/${id
 const getAIFaqLearning = () => http.get('/api/v1/ai/faq-learning')
 const updateAIFaqLearning = (data) => http.put('/api/v1/ai/faq-learning', data)
 const aiGenerateReply = (data) => http.post('/api/v1/ai/generate-reply', data, { timeout: AI_TIMEOUT })
+const rateAIDraft = (id, rating) => http.post(`/api/v1/ai/drafts/${id}/rating`, { rating })
+const getAIDraftStats = (days) => http.get('/api/v1/ai/drafts/stats', { params: { days } })
 const aiSummarizeConversation = (data) => http.post('/api/v1/ai/summarize', data, { timeout: AI_TIMEOUT })
 const aiSuggestTags = (data) => http.post('/api/v1/ai/suggest-tags', data, { timeout: AI_TIMEOUT })
 const aiCopilot = (data) => http.post('/api/v1/ai/copilot', data, { timeout: AI_TIMEOUT })
@@ -867,6 +869,8 @@ export default {
   getAIFaqLearning,
   updateAIFaqLearning,
   aiGenerateReply,
+  rateAIDraft,
+  getAIDraftStats,
   aiSummarizeConversation,
   aiSuggestTags,
   aiCopilot,

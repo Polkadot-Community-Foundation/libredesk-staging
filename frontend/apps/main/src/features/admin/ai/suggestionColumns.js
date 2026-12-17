@@ -8,14 +8,23 @@ export const createSuggestionColumns = (t, { onReview } = {}) => [
     accessorKey: 'question',
     header: () => t('globals.terms.question'),
     cell: ({ row }) =>
-      h(
-        'span',
-        {
-          class: 'text-foreground font-medium hover:underline cursor-pointer',
-          onClick: () => onReview && onReview(row.original)
-        },
-        row.getValue('question')
-      )
+      h('div', { class: 'flex items-center gap-2' }, [
+        row.original.target_snippet_id
+          ? h(
+              'span',
+              { class: 'shrink-0 rounded border px-1.5 py-0.5 text-xs text-muted-foreground' },
+              t('admin.ai.suggestion.updateBadge')
+            )
+          : null,
+        h(
+          'span',
+          {
+            class: 'text-foreground font-medium hover:underline cursor-pointer',
+            onClick: () => onReview && onReview(row.original)
+          },
+          row.getValue('question')
+        )
+      ])
   },
   {
     accessorKey: 'answer',

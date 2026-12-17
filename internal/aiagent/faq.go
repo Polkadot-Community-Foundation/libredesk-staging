@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -92,7 +93,7 @@ func (m *Manager) ApproveFAQSuggestion(id int, question, answer string, reviewer
 	if n, _ := res.RowsAffected(); n == 0 {
 		return envelope.NewError(envelope.ConflictError, m.i18n.T("ai.faqAlreadyReviewed"), nil)
 	}
-	if _, err := m.ai.CreateKnowledgeBaseItem(question, answer, aimodels.KnowledgeSourceConversation, "", true); err != nil {
+	if err := m.applyFAQSuggestion(s, question, answer); err != nil {
 		m.lo.Error("faq suggestion approved but snippet creation failed", "id", id, "error", err)
 		if _, rerr := m.q.RevertFAQSuggestionToPending.Exec(id); rerr != nil {
 			m.lo.Error("error reverting faq suggestion to pending", "id", id, "error", rerr)
@@ -100,6 +101,24 @@ func (m *Manager) ApproveFAQSuggestion(id int, question, answer string, reviewer
 		return err
 	}
 	return nil
+}
+
+// applyFAQSuggestion (PCF) updates the targeted snippet, keeping its enabled state, or creates a new one when
+// there is no target or it was deleted since.
+func (m *Manager) applyFAQSuggestion(s models.FAQSuggestion, question, answer string) error {
+	if s.TargetSnippetID.Valid {
+		item, err := m.ai.GetKnowledgeBaseItem(s.TargetSnippetID.Int)
+		if err == nil {
+			_, err = m.ai.UpdateKnowledgeBaseItem(item.ID, question, answer, item.Enabled)
+			return err
+		}
+		var e envelope.Error
+		if !errors.As(err, &e) || e.ErrorType != envelope.NotFoundError {
+			return err
+		}
+	}
+	_, err := m.ai.CreateKnowledgeBaseItem(question, answer, aimodels.KnowledgeSourceConversation, "", true)
+	return err
 }
 
 // RejectFAQSuggestion marks a pending suggestion rejected without creating a snippet.
@@ -222,12 +241,12 @@ func (m *Manager) mine(ctx context.Context, convID int) {
 		if q == "" || a == "" {
 			continue
 		}
-		if dup, err := m.isDuplicateFAQ(ctx, q, a); err != nil {
-			m.lo.Warn("faq dedup check failed, keeping candidate", "error", err)
-		} else if dup {
-			m.lo.Debug("faq candidate near-duplicate of existing snippet, skipping", "question", q)
+		plan := m.planFAQ(ctx, q, a)
+		if plan.skip {
+			m.lo.Debug("faq candidate already covered by an existing snippet or article, skipping", "question", q)
 			continue
 		}
+		q, a = plan.question, plan.answer
 		var pendingDup bool
 		if err := m.q.PendingFAQQuestionExists.Get(&pendingDup, q); err != nil {
 			m.lo.Warn("pending faq dedup check failed, keeping candidate", "error", err)
@@ -235,7 +254,7 @@ func (m *Manager) mine(ctx context.Context, convID int) {
 			m.lo.Debug("faq candidate already pending review, skipping", "question", q)
 			continue
 		}
-		if _, err := m.q.InsertFAQSuggestion.Exec(convID, q, a); err != nil {
+		if _, err := m.q.InsertFAQSuggestion.Exec(convID, q, a, plan.targetID, plan.previousAnswer); err != nil {
 			m.lo.Error("error inserting faq suggestion", "conversation_id", convID, "error", err)
 		}
 	}

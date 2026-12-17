@@ -112,7 +112,8 @@ ORDER BY c.created_at DESC
 LIMIT $4;
 
 -- name: insert-faq-suggestion
-INSERT INTO ai_faq_suggestions (conversation_id, question, answer) VALUES ($1, $2, $3);
+-- $4/$5 (PCF): the snippet this suggestion would update, and its answer when the suggestion was made; NULL for a new snippet.
+INSERT INTO ai_faq_suggestions (conversation_id, question, answer, pcf_target_snippet_id, pcf_previous_answer) VALUES ($1, $2, $3, $4, $5);
 
 -- name: count-faq-suggestions-by-conversation
 SELECT count(*) FROM ai_faq_suggestions WHERE conversation_id = $1;
@@ -120,16 +121,22 @@ SELECT count(*) FROM ai_faq_suggestions WHERE conversation_id = $1;
 -- name: pending-faq-question-exists
 SELECT EXISTS(SELECT 1 FROM ai_faq_suggestions WHERE status = 'pending' AND lower(question) = lower($1));
 
+-- name: pending-faq-target-exists
+SELECT EXISTS(SELECT 1 FROM ai_faq_suggestions WHERE status = 'pending' AND pcf_target_snippet_id = $1);
+
 -- name: get-faq-suggestions
 SELECT s.id, s.created_at, s.updated_at, s.conversation_id, s.question, s.answer, s.status, s.reviewed_by_id, s.reviewed_at,
-       c.uuid AS conversation_uuid, c.reference_number
+       c.uuid AS conversation_uuid, c.reference_number,
+       s.pcf_target_snippet_id, s.pcf_previous_answer, k.title AS pcf_target_title, k.content AS pcf_current_answer
 FROM ai_faq_suggestions s
 JOIN conversations c ON c.id = s.conversation_id
+LEFT JOIN ai_knowledge_base k ON k.id = s.pcf_target_snippet_id
 WHERE ($1 = '' OR s.status = $1)
 ORDER BY s.created_at DESC;
 
 -- name: get-faq-suggestion
-SELECT id, created_at, updated_at, conversation_id, question, answer, status, reviewed_by_id, reviewed_at
+SELECT id, created_at, updated_at, conversation_id, question, answer, status, reviewed_by_id, reviewed_at,
+       pcf_target_snippet_id, pcf_previous_answer
 FROM ai_faq_suggestions WHERE id = $1;
 
 -- name: reject-faq-suggestion-if-pending
